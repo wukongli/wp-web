@@ -898,11 +898,16 @@ async function sendToMotrix(item) {
         [loadData.url],
         {
           'user-agent': loadData.ua,
-          'max-connection-per-server': '256', // aria2 硬上限，写 255 无效！
-          split: '256', // 分块数拉到 Motrix 上限
           'min-split-size': '1M', // 每块至少 1MB，减少碎片
           'disk-cache': '512M', // 务必加这条，避免磁盘卡顿
         },
+        // {
+        //   'user-agent': loadData.ua,
+        //   'max-connection-per-server': '256', // aria2 硬上限，写 255 无效！
+        //   split: '256', // 分块数拉到 Motrix 上限
+        //   'min-split-size': '1M', // 每块至少 1MB，减少碎片
+        //   'disk-cache': '512M', // 务必加这条，避免磁盘卡顿
+        // },
       ],
     }),
   })
@@ -939,8 +944,8 @@ async function sendToGopeed(item) {
         // HTTP协议专属配置
         http: {
           // 并发连接数，这就是你想要的"maxConnsPerHost"的API版本
-          connections: 256,
-          chunkSize: 8388608,
+          // connections: 256,
+          // chunkSize: 8388608,
           keepAlive: true,
           compression: true,
         },
