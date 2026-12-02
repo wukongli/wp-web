@@ -364,6 +364,7 @@ import {
   userKey,
   formatToYMD,
   baiduShowPlay,
+  baiduIsVideo,
 } from '@/utils/wp';
 import { setDownLoadRecord, shareUrl } from '@/api/system/vip';
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
@@ -424,7 +425,7 @@ const loadData = reactive({
   errorDia: false,
   // codeNum: '',
   tableLoading: true,
-  fileSize: getToken() ? 100698669056 : 10737418240,
+  fileSize: getToken() ? 100698669056 : 5368709120,
   routeData: [],
   rootBackTitle: '全部文件',
   vipDown: false,
@@ -574,6 +575,11 @@ function openUrl(url) {
 }
 
 async function downLoad(item) {
+  // 目前仅支持下载视频格式文件
+  // if (!baiduIsVideo(item)) {
+  //   ElMessage.error('系统维护中，文件暂不支持下载，目前仅支持下载视频格式文件！');
+  //   return;
+  // }
   loadData.item = item;
   isSending.value = false;
   downOrPlay.value = false;
@@ -790,7 +796,7 @@ const onSubmit = () => {
       //   return;
       // }
       if (parseInt(loadData.item.size) > loadData.fileSize) {
-        ElMessage.error('文件大于10G下载速度较慢，请需登录卡密使用快速下载！');
+        ElMessage.error('文件大于5G下载速度较慢，请需登录卡密使用快速下载！');
         isSending.value = false;
         return false;
       }
@@ -898,8 +904,7 @@ async function sendToMotrix(item) {
         [loadData.url],
         {
           'user-agent': loadData.ua,
-          'min-split-size': '1M', // 每块至少 1MB，减少碎片
-          'disk-cache': '512M', // 务必加这条，避免磁盘卡顿
+          'max-connection-per-server': '20'
         },
         // {
         //   'user-agent': loadData.ua,
@@ -944,7 +949,7 @@ async function sendToGopeed(item) {
         // HTTP协议专属配置
         http: {
           // 并发连接数，这就是你想要的"maxConnsPerHost"的API版本
-          // connections: 256,
+          connections: 20,
           // chunkSize: 8388608,
           keepAlive: true,
           compression: true,
@@ -1071,6 +1076,14 @@ async function handleParse() {
   const token = getToken();
   if (!token) {
     ElMessage.error('批量解析请开通快速下载！');
+    return false;
+  }
+  // 目前仅支持下载视频格式文件
+  const invalidItem = selectItem.value.find((item) => !baiduIsVideo(item));
+  if (invalidItem) {
+    ElMessage.error(
+      `「${invalidItem.server_filename}」维护中，暂不支持下载，目前仅支持下载视频格式文件！`,
+    );
     return false;
   }
   const result = loadData.isMobile ? await testGopeed() : await testMotrix();

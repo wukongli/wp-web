@@ -222,26 +222,28 @@ export function showPlay(row) {
     }
     return false;
 }
+// 百度网盘支持的视频格式
+export const baiduVideoExts = ["wmv", "rmvb", "mpeg4", "mpeg2", "flv", "avi", "3gp", "mpga", "qt", "rm", "wmz", "wmd", "wvx", "wmx", "wm", "mpg", "mp4", "mkv", "mpeg", "mov", "asf", "m4v", "m3u8", "swf"];
+
+// 是否为百度网盘视频文件
+export function baiduIsVideo(row) {
+    const server_filename = row?.server_filename;
+    if (!server_filename) return false;
+    const index = server_filename.lastIndexOf(".");
+    if (index === -1) return false;
+    return baiduVideoExts.includes(server_filename.substring(index + 1).toLowerCase());
+}
+
 export function baiduShowPlay(row) {
     const {server_filename,isdir} = row;
     if(isdir){
         return "icon-wenjianjia";
     }
-    const filetype = {
-        "icon-shipin": ["wmv", "rmvb", "mpeg4", "mpeg2", "flv", "avi", "3gp", "mpga", "qt", "rm", "wmz", "wmd", "wvx", "wmx", "wm", "mpg", "mp4", "mkv", "mpeg", "mov", "asf", "m4v", "m3u8", "swf"],
-    };
     let index = server_filename.lastIndexOf(".");
     if (index === -1) return "icon-wenjianjia";
     let name = server_filename.substring(index + 1);
     name = name.toLowerCase();
-    for (let icon in filetype){
-        for (let type in filetype[icon]){
-            if (name === filetype[icon][type]){
-                return true;
-            }
-        }
-    }
-    return false;
+    return baiduVideoExts.includes(name);
 }
 
 export const userKey = "main";
