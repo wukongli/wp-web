@@ -288,3 +288,54 @@ export function getXdUrls(data) {
     data: data,
   });
 }
+
+/* ------------------------------------------------------------------ */
+/* 夸克 TV 端扫码登录 + WebDAV                                        */
+/* ------------------------------------------------------------------ */
+
+// 生成登录二维码（返回 {qrData, queryToken}）
+export function getQuarkTvQrcode() {
+  return request({
+    url: '/quark/tv/qrcode',
+    method: 'post',
+    timeout: 30000,
+  });
+}
+
+// 轮询扫码登录状态（{queryToken} → {status: waiting|confirmed|expired}）
+export function checkQuarkTvQrcode(data) {
+  return request({
+    url: '/quark/tv/qrcode/status',
+    method: 'post',
+    timeout: 30000,
+    data: data,
+  });
+}
+
+// 查询当前用户绑定的夸克 TV 账号状态
+export function getQuarkTvAccount() {
+  return request({
+    url: '/quark/tv/account',
+    method: 'get',
+    timeout: 20000,
+  });
+}
+
+// 解绑当前用户的夸克 TV 账号
+export function unbindQuarkTvAccount() {
+  return request({
+    url: '/quark/tv/account/unbind',
+    method: 'post',
+    timeout: 20000,
+  });
+}
+
+// 夸克 TV 文件列表（拿 fid）
+export function getQuarkTvFiles(params) {
+  return request({
+    url: '/quark/tv/files',
+    method: 'get',
+    timeout: 30000,
+    params: params,
+  });
+}

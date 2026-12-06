@@ -200,7 +200,7 @@
 
         <div class="cl-tip cl-tip--ok">
           <el-icon class="cl-tip__icon"><CircleCheckFilled /></el-icon>
-          <span class="cl-tip__desc">夸克公开分享链接，永久有效，无需提取码</span>
+          <span class="cl-tip__desc">夸克公开分享链接，无需提取码</span>
         </div>
       </div>
     </el-dialog>

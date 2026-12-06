@@ -67,6 +67,9 @@
               <el-tab-pane label="夸克网盘webDav" name="openDav">
                 <openDav />
               </el-tab-pane>
+<!--              <el-tab-pane label="夸克TV官方直连" name="quarkTvDav">-->
+<!--                <quarkTvDav />-->
+<!--              </el-tab-pane>-->
             </el-tabs>
           </div>
         </el-col>
@@ -81,6 +84,7 @@ import userInfo from './userInfo';
 import resetPwd from './resetPwd';
 import { ElMessageBox } from 'element-plus';
 import openDav from './openDav.vue';
+import quarkTvDav from './quarkTvDav.vue';
 import { getUserProfile } from '@/api/system/user';
 import moment from 'moment';
 import useUserStore from '@/store/modules/user';

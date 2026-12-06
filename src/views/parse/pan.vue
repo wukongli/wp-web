@@ -45,7 +45,7 @@
         <el-input
           class="header-input"
           v-model="searchValue"
-          placeholder="请输入关键词或者磁力链接"
+          placeholder="请输入关键词"
           @keyup.enter="handleSearch()"
         />
         <el-button
@@ -130,7 +130,8 @@
               type="primary"
               size="small"
               icon="videoPlay"
-              title="复制当前网盘分享链接"
+              title="转存到平台账号并生成分享链接"
+              :loading="item.loading"
               @click.stop="copyLink(item)"
             >
               <span>复制链接</span>
@@ -268,6 +269,57 @@
       <!-- 子组件将在此处渲染 -->
       <router-view v-if="showComponent"> </router-view>
     </div>
+    <!-- 转存生成分享链接弹窗 -->
+    <el-dialog
+      class="copy-link-dialog"
+      title="分享链接已生成"
+      v-model="copyLinkVisible"
+      width="520px"
+      :close-on-click-modal="false"
+      :close-on-press-escape="false"
+    >
+      <div class="cl">
+        <div class="cl-file">
+          <el-icon class="cl-file__icon"><Document /></el-icon>
+          <span
+            class="cl-file__name"
+            :title="copyLinkItem ? displayName(copyLinkItem) : ''"
+            >{{ copyLinkItem ? displayName(copyLinkItem) : '' }}</span
+          >
+        </div>
+
+        <div class="cl-field">
+          <div class="cl-field__label">分享链接</div>
+          <el-input
+            v-model="copyLinkUrl"
+            readonly
+            class="cl-field__input"
+            placeholder="链接生成中..."
+          >
+            <template #append>
+              <el-button
+                type="primary"
+                icon="CopyDocument"
+                @click="copyDialogLink"
+                >复制</el-button
+              >
+            </template>
+          </el-input>
+        </div>
+
+        <div v-if="copyLinkPwd" class="cl-tip">
+          <span class="cl-tip__label">提取码</span>
+          <span class="cl-tip__pwd">{{ copyLinkPwd }}</span>
+          <span class="cl-tip__desc">链接已自动带上提取码，粘贴即可访问</span>
+        </div>
+        <div v-else class="cl-tip cl-tip--ok">
+          <el-icon class="cl-tip__icon"><CircleCheckFilled /></el-icon>
+          <span class="cl-tip__desc">
+            {{ copyLinkPlatform === 'quark' ? '夸克公开分享链接，无需提取码' : '链接已复制，可直接粘贴访问' }}
+          </span>
+        </div>
+      </div>
+    </el-dialog>
     <div v-if="tagShow" class="foot">
       声明：本站磁力链接、bt种子内容由网络搜索获取、本站不储存、复制任何文件、仅作个人使用学习、如有侵权，请及时告知删除。
     </div>
@@ -294,7 +346,7 @@ const router = useRouter();
 const loginData = reactive({ login: false });
 import { ElMessageBox } from 'element-plus';
 
-import { Search, Clock } from '@element-plus/icons-vue';
+import { Search, Clock, Document, CircleCheckFilled } from '@element-plus/icons-vue';
 /* 首页分类导航：7 个板块。
    板块里的标签文案会直接当作搜索关键词提交，所以都取"能搜到东西"的通用词，
    不要写成长句 */
@@ -424,6 +476,12 @@ const noMore = ref(false);
 const tableShow = ref(false);
 const tagShow = ref(true);
 const showComponent = ref(true);
+/* 转存生成分享链接弹窗状态 */
+const copyLinkVisible = ref(false);
+const copyLinkUrl = ref('');
+const copyLinkPwd = ref('');
+const copyLinkItem = ref(null);
+const copyLinkPlatform = ref('baidu');
 import useUserStore from '@/store/modules/user';
 import MySvg from '@/components/icon/Svg.vue';
 import useTagsViewStore from '@/store/modules/tagsView';
@@ -757,41 +815,134 @@ const getTagType = (index) => {
   return types[index % types.length];
 };
 
-// 复制链接：不调用接口，直接把当前行的网盘分享链接复制到剪贴板
+// 复制链接：转存到平台账号后生成新的分享链接（与 wp-wechart 逻辑一致）
+// 夸克：直接用 pwd_id + 提取码转存整个分享；百度：先解析列表拿 shareid/uk/sekey + 首个文件再转存
 function copyLink(row) {
-  let link = '';
-  if (row.url && row.url.includes('quark')) {
+  if (!row || !row.url) {
+    ElMessage.error('链接为空，请重新搜索');
+    return;
+  }
+  row.loading = true;
+  if (row.url.includes('quark')) {
     // 夸克网盘链接
     const match = row.url.match(/\/s\/(\w+)/);
     if (!match || !match[1]) {
+      row.loading = false;
       ElMessage.error('夸克网盘链接解析失败');
       return;
     }
-    link = `https://pan.quark.cn/s/${match[1]}`;
-  } else if (row.url && row.url.includes('baidu')) {
-    // 百度网盘链接（带提取码时拼接 ?pwd= 保证可直接打开）
+    const info = extractQuarkInfo(row.url);
+    userStore
+      .quarkSaveAndShare({
+        pwd_id: match[1],
+        passcode: info.password || '',
+      })
+      .then((res) => {
+        if (res.code === 200) {
+          const { shareUrl } = res.data || {};
+          if (!shareUrl) {
+            ElMessage.error('未获取到分享链接，请稍后重试');
+            return;
+          }
+          openCopyLinkDialog(row, shareUrl, '', 'quark');
+        } else {
+          ElMessage.error(res.msg || '复制链接失败，请稍后重试');
+        }
+      })
+      .catch(() => {
+        ElMessage.error('复制链接失败，请稍后重试');
+      })
+      .finally(() => {
+        row.loading = false;
+      });
+  } else if (row.url.includes('baidu')) {
+    // 百度网盘链接：先解析文件列表，再转存生成新分享链接
     const linkInfo = SubmitLink(row.url);
     if (!linkInfo || !linkInfo.url) {
+      row.loading = false;
       ElMessage.error('百度网盘链接解析失败');
       return;
     }
-    link = `https://pan.baidu.com/s/${linkInfo.url}`;
-    if (linkInfo.pwd) {
-      link += `?pwd=${linkInfo.pwd}`;
-    }
+    userStore
+      .parseCopyLink({
+        shorturl: linkInfo.url,
+        pwd: linkInfo.pwd || '',
+        dir: '/',
+        root: '1',
+      })
+      .then((data) => {
+        if (data.code !== 200 || !data.data || parseInt(data.data.errno) !== 0) {
+          ElMessage.error('百度网盘链接解析失败，请稍后重试');
+          return;
+        }
+        const list = (data.data.data && data.data.data.list) || [];
+        if (!list.length) {
+          ElMessage.error('未获取到文件列表，请稍后重试');
+          return;
+        }
+        const file = list[0];
+        return userStore.baiduSaveAndShare({
+          shareid: data.data.data.shareid,
+          uk: data.data.data.uk,
+          sekey: data.data.data.seckey,
+          items: [
+            {
+              fsId: file.fs_id,
+              fileName: file.server_filename,
+              size: file.size,
+            },
+          ],
+        });
+      })
+      .then((res) => {
+        if (res && res.code === 200) {
+          const { shareUrl, pwd } = res.data || {};
+          if (!shareUrl) {
+            ElMessage.error('未获取到分享链接，请稍后重试');
+            return;
+          }
+          const link = pwd ? `${shareUrl}?pwd=${pwd}` : shareUrl;
+          openCopyLinkDialog(row, link, pwd || '', 'baidu');
+        } else if (res) {
+          ElMessage.error(res.msg || '复制链接失败，请稍后重试');
+        }
+      })
+      .catch(() => {
+        ElMessage.error('复制链接失败，请稍后重试');
+      })
+      .finally(() => {
+        row.loading = false;
+      });
   } else {
+    row.loading = false;
     ElMessage.error('不支持的网盘链接');
+  }
+}
+
+// 打开分享链接弹窗：链接展示在输入框里，用户点「复制」按钮才写入剪贴板
+function openCopyLinkDialog(row, url, pwd, platform) {
+  copyLinkItem.value = row;
+  copyLinkUrl.value = url;
+  copyLinkPwd.value = pwd;
+  copyLinkPlatform.value = platform;
+  copyLinkVisible.value = true;
+}
+
+// 复制弹窗里的完整链接
+async function copyDialogLink() {
+  if (!copyLinkUrl.value) {
+    ElMessage.warning('链接为空，请重新生成');
     return;
   }
-  copyToClipboard(link);
+  await copyToClipboard(copyLinkUrl.value, '复制成功，链接已复制到剪贴板');
 }
 
 // 复制文本到剪贴板（非 https 或剪贴板API不可用时降级为 execCommand）
-async function copyToClipboard(text) {
+async function copyToClipboard(text, successMsg) {
   if (navigator.clipboard && window.isSecureContext) {
     try {
       await navigator.clipboard.writeText(text);
-      ElMessage.success('复制成功，已复制当前网盘链接');
+      ElMessage.success(successMsg);
       return;
     } catch (e) {
       // 继续走降级方案
@@ -805,7 +956,7 @@ async function copyToClipboard(text) {
   ta.select();
   try {
     document.execCommand('copy');
-    ElMessage.success('复制成功，已复制当前网盘链接');
+    ElMessage.success(successMsg);
   } finally {
     document.body.removeChild(ta);
   }
@@ -1750,6 +1901,178 @@ async function filterQuarkLinks(list) {
       max-width: 340px;
       min-width: 0;
       height: 44px;
+    }
+  }
+}
+
+/* ========== 分享链接弹窗 ========== */
+.copy-link-dialog {
+  // 桌面用 width="520px"；窄屏由 max-width 兜住并撑出左右 24px 留白。
+  max-width: calc(100% - 48px);
+
+  :deep(.el-dialog__header) {
+    padding: 16px 20px 14px;
+    margin-right: 0;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+  :deep(.el-dialog__title) {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  :deep(.el-dialog__body) {
+    padding: 18px 20px 20px;
+  }
+}
+
+.cl {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+}
+
+/* 文件名：浅底卡片 + 图标，跟弹窗标题拉开层级 */
+.cl-file {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background-color: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+
+  &__icon {
+    flex: none;
+    margin-top: 3px;
+    font-size: 15px;
+    color: var(--el-color-primary);
+  }
+
+  &__name {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    word-break: break-all;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* 链接：输入框与复制按钮拼成一体 */
+.cl-field {
+  margin-top: 16px;
+
+  &__label {
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+  }
+
+  &__input {
+    :deep(.el-input__inner) {
+      font-size: 13px;
+    }
+
+    :deep(.el-input-group__append) {
+      padding: 0;
+      background-color: var(--el-color-primary);
+      border-radius: 0 var(--el-input-border-radius) var(--el-input-border-radius)
+        0;
+      box-shadow: none;
+
+      .el-button {
+        height: 100%;
+        margin: 0;
+        padding: 0 18px;
+        border: 0;
+        border-radius: 0 var(--el-input-border-radius)
+          var(--el-input-border-radius) 0;
+        font-size: 13px;
+        color: #fff;
+
+        &:hover,
+        &:focus {
+          background-color: var(--el-color-primary-light-3);
+          color: #fff;
+        }
+      }
+    }
+  }
+}
+
+/* 提取码 / 说明 */
+.cl-tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 13px;
+
+  &__label {
+    color: var(--el-text-color-secondary);
+  }
+
+  &__pwd {
+    padding: 2px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--el-color-primary);
+    background-color: var(--el-color-primary-light-9);
+    border: 1px dashed var(--el-color-primary-light-5);
+    border-radius: 6px;
+    user-select: all;
+  }
+
+  &__desc {
+    color: var(--el-text-color-secondary);
+    line-height: 1.6;
+  }
+
+  &__icon {
+    flex: none;
+    font-size: 15px;
+    color: var(--el-color-success);
+  }
+
+  &--ok {
+    .cl-tip__desc {
+      color: var(--el-text-color-regular);
+    }
+  }
+}
+
+@media only screen and (max-width: 767px) {
+  // 宽度/留白由 .copy-link-dialog 的 max-width 控制，这里只收紧内边距与字号
+  .copy-link-dialog {
+    :deep(.el-dialog__header) {
+      padding: 14px 16px 12px;
+    }
+    :deep(.el-dialog__body) {
+      padding: 16px 16px 18px;
+    }
+  }
+  .cl-field__input :deep(.el-input-group__append) .el-button {
+    padding: 0 12px;
+  }
+  .cl-tip {
+    gap: 6px;
+    &__desc {
+      font-size: 12px;
+    }
+  }
+  .cl-file {
+    padding: 8px 10px;
+    &__icon {
+      font-size: 13px;
+    }
+    &__name {
+      font-size: 13px;
     }
   }
 }
