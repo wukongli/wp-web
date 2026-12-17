@@ -74,15 +74,15 @@
             </div>
           </template>
           <el-tabs v-model="activeTab">
-            <el-tab-pane label="基本资料" name="userinfo">
+            <!-- <el-tab-pane label="基本资料" name="userinfo">
               <userInfo :user="state.user" />
-            </el-tab-pane>
+            </el-tab-pane> -->
             <el-tab-pane label="修改密码" name="resetPwd">
               <resetPwd />
             </el-tab-pane>
-            <el-tab-pane label="夸克webDav" name="dav">
+            <!-- <el-tab-pane label="夸克webDav" name="dav">
               <dav />
-            </el-tab-pane>
+            </el-tab-pane> -->
           </el-tabs>
         </el-card>
       </el-col>
@@ -98,7 +98,7 @@ import dav from './dav.vue';
 import { getUserProfile } from '@/api/system/user';
 import moment from 'moment';
 
-const activeTab = ref('userinfo');
+const activeTab = ref('resetPwd');
 const state = reactive({
   user: {},
   roleGroup: {},

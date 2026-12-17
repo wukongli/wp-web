@@ -42,13 +42,13 @@
       </div>
       <!-- 顶部标题区 -->
       <div class="hero-header">
-        <div class="hero-badge">
+        <!-- <div class="hero-badge">
           <span class="badge-dot"></span>
           <span>AI-Powered</span>
-        </div>
+        </div> -->
         <h1 class="hero-title">
           <el-icon class="hero-icon"><Link /></el-icon>
-          网盘生成WebDAV挂载工具
+          夸克网盘生成WebDAV挂载工具
         </h1>
         <p class="hero-desc">
           夸克网盘挂载，一键生成WebDAV链接，支持网易爆米花、vidhub、infuse直连、轻松享受4K观影体验
@@ -64,12 +64,13 @@
         <el-col :span="20" :xs="24">
           <div class="ai-card">
             <el-tabs v-model="activeTab" class="ai-tabs">
-              <el-tab-pane label="夸克网盘webDav" name="openDav">
+              <!-- 夸克网盘webDav（旧 OpenList 方案）已停用，隐藏入口 -->
+              <!-- <el-tab-pane label="夸克网盘webDav" name="openDav">
                 <openDav />
+              </el-tab-pane> -->
+              <el-tab-pane label="夸克APP官方直连" name="quarkTvDav">
+                <quarkTvDav />
               </el-tab-pane>
-<!--              <el-tab-pane label="夸克TV官方直连" name="quarkTvDav">-->
-<!--                <quarkTvDav />-->
-<!--              </el-tab-pane>-->
             </el-tabs>
           </div>
         </el-col>
@@ -92,7 +93,7 @@ const userStore = useUserStore();
 import userLogo from "@/assets/logo/img.png";
 import {getToken} from "@/utils/auth";
 const loginData = reactive({ login: false });
-const activeTab = ref('openDav');
+const activeTab = ref('quarkTvDav');
 const state = reactive({
   user: {},
   roleGroup: {},
@@ -139,7 +140,10 @@ getUser();
   position: relative;
   min-height: 100vh;
   background: #f0f4f8;
-  overflow-x: hidden;
+  /* 不能用 overflow-x: hidden：会把 overflow-y 强制成 auto，.ai-page 变成
+     隐藏滚动容器，绝对定位且 bottom 为负的装饰光晕（.bg-glow-2）撑出幻影
+     滚动区，与文档滚动条叠加成双滚动条。改为裁剪溢出且不产生滚动 */
+  overflow: hidden;
 
     .top-bar {
       display: flex;
@@ -243,40 +247,6 @@ getUser();
   margin-bottom: 40px;
 }
 
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 16px;
-  border-radius: 20px;
-  background: rgba(56, 189, 248, 0.08);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  color: #0284c7;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.5px;
-  margin-bottom: 20px;
-}
-.badge-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #38bdf8;
-  box-shadow: 0 0 8px #38bdf8;
-  animation: pulse-dot 2s ease-in-out infinite;
-}
-@keyframes pulse-dot {
-  0%,
-  100% {
-    opacity: 1;
-    box-shadow: 0 0 8px #38bdf8;
-  }
-  50% {
-    opacity: 0.5;
-    box-shadow: 0 0 16px #38bdf8;
-  }
-}
-
 .hero-title {
   display: flex;
   align-items: center;
@@ -302,34 +272,6 @@ getUser();
   font-size: 15px;
   margin: 0 0 14px;
   letter-spacing: 0.3px;
-}
-
-/* ===== 平台标签 ===== */
-.platform-tags {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 14px;
-  border-radius: 14px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.3px;
-}
-.tag-support {
-  color: #16a34a;
-  background: rgba(22, 163, 74, 0.08);
-  border: 1px solid rgba(22, 163, 74, 0.25);
-}
-.tag-unsupport {
-  color: #94a3b8;
-  background: rgba(148, 163, 184, 0.08);
-  border: 1px solid rgba(148, 163, 184, 0.2);
 }
 
 /* ===== AI 卡片 ===== */

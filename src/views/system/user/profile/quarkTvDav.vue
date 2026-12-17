@@ -2,15 +2,15 @@
   <div class="app-container quarktv">
     <!-- 未绑定：扫码登录 -->
     <div v-if="!account.bound" class="qr-section">
-      <h3 class="title">夸克 TV 扫码登录</h3>
+      <h3 class="title">夸克 APP 扫码登录</h3>
       <p class="hint">
-        用<b>夸克网盘 TV 版 App</b> 扫描下方二维码并确认登录，登录后即可通过
+        用<b>夸克App</b>扫描下方二维码并确认登录，登录后即可通过
         WebDAV / 直链播放你的夸克网盘视频。
       </p>
 
       <div class="qr-box">
         <img v-if="qrData" :src="qrData" alt="登录二维码" class="qr-img" />
-        <div v-else class="qr-placeholder">二维码加载中...</div>
+        <div v-else class="qr-placeholder">点击加载二维码...</div>
       </div>
 
       <el-button
@@ -32,11 +32,30 @@
       <div class="bound-header">
         <div>
           <h3 class="title">已绑定：{{ account.name || '夸克账号' }}</h3>
-          <p class="hint">WebDAV 挂载地址（Infuse / VLC / Rclone 等客户端可直接使用）：</p>
-          <code class="dav-url">{{ davUrl }}</code>
-          <p class="hint">
-            用户名：你的本站账号　密码：你的本站密码　（虚拟根目录 = 夸克网盘根目录）
-          </p>
+          <p class="hint">WebDAV 挂载信息（点击任意一项复制，网易爆米花 / Infuse / VidHub 等客户端可直接使用）：</p>
+          <div class="dav-fields">
+            <div class="dav-field">
+              <span class="dav-label">服务器 IP</span>
+              <code class="dav-value" @click="copy(davIp)">{{ davIp }}</code>
+            </div>
+            <div class="dav-field">
+              <span class="dav-label">端口</span>
+              <code class="dav-value" @click="copy(davPort)">{{ davPort }}</code>
+            </div>
+            <div class="dav-field">
+              <span class="dav-label">路径</span>
+              <code class="dav-value" @click="copy(davPath)">{{ davPath }}</code>
+            </div>
+            <div class="dav-field">
+              <span class="dav-label">用户名</span>
+              <code class="dav-value" @click="copy('你的本站账号')">{{ '你的本站账号' }}</code>
+            </div>
+            <div class="dav-field">
+              <span class="dav-label">密码</span>
+              <code class="dav-value" @click="copy('你的本站密码')">{{ '你的本站密码' }}</code>
+            </div>
+          </div>
+          <!-- <p class="hint">（虚拟根目录 = 夸克网盘根目录）</p> -->
         </div>
         <div class="bound-actions">
           <el-button type="danger" plain @click="unbindAccount">解绑账号</el-button>
@@ -46,9 +65,7 @@
       <el-table
         v-loading="fileLoading"
         :data="files"
-        height="calc(100vh - 320px)"
-        style="width: 100%; cursor: pointer"
-        @row-click="onRowClick"
+        style="width: 100%"
       >
         <el-table-column prop="filename" label="文件名" min-width="280" show-overflow-tooltip />
         <el-table-column label="类型" width="90" align="center">
@@ -68,35 +85,28 @@
             {{ formatTime(row.updated_at) }}
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="160" align="center">
-          <template #default="{ row }">
-            <el-button
-              v-if="row.isdir === 1"
-              type="primary"
-              size="small"
-              @click.stop="enterDir(row)"
-            >进入</el-button>
-            <el-button
-              v-else
-              type="success"
-              size="small"
-              :loading="row.playing"
-              @click.stop="playFile(row)"
-            >播放</el-button>
-          </template>
-        </el-table-column>
       </el-table>
-
-      <div v-if="canGoBack" class="back-row">
-        <el-button @click="goBack">← 返回上一级</el-button>
-      </div>
     </div>
   </div>
+  <!-- 未登录点 tab：扫码联系管理员开通权限 -->
+  <el-dialog
+    title="提示"
+    class="qr-dialog"
+    v-model="adminQrVisible"
+    :append-to-body="true"
+    >
+    <div  class="qr-container">
+      <img style="width: 300px; height: 300px; margin: auto; display: block" :src="yao" alt="" />
+    </div>
+    <div class="qr-title">扫码联系管理员开通权限</div>
+  </el-dialog>
 </template>
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import { getToken } from '@/utils/auth';
+import yao from '@/assets/images/前端.png';
 import {
   getQuarkTvQrcode,
   checkQuarkTvQrcode,
@@ -111,15 +121,47 @@ const qrLoading = ref(false);
 const status = ref('');
 const currentQueryToken = ref('');
 let pollTimer = null;
-
+const adminQrVisible = ref(false);
 const files = ref([]);
 const fileLoading = ref(false);
-const parentFid = ref('0');
 
-const davUrl = computed(() => {
-  const loc = window.location;
-  return `${loc.protocol}//${loc.host}/webdav`;
+// WebDAV 挂载信息拆分字段（生产与站点可能不同域，须指向后端 API 域名）
+const davIp = computed(() => {
+  return '154.201.66.231';
 });
+const davPort = computed(() => {
+  return '8089';
+});
+const davPath = computed(() => {
+  return '/webdav';
+});
+
+/** 点击字段复制到剪贴板 */
+function copy(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      ElMessage.success('已复制：' + text);
+    }).catch(() => fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+
+function fallbackCopy(text) {
+  const input = document.createElement('textarea');
+  input.value = text;
+  input.style.position = 'fixed';
+  input.style.opacity = '0';
+  document.body.appendChild(input);
+  input.select();
+  try {
+    document.execCommand('copy');
+    ElMessage.success('已复制：' + text);
+  } catch (e) {
+    ElMessage.error('复制失败，请手动选择复制');
+  }
+  document.body.removeChild(input);
+}
 
 const statusTag = computed(() => {
   if (status.value === 'confirmed') {
@@ -131,8 +173,6 @@ const statusTag = computed(() => {
   return { type: 'warning', text: '等待扫码确认...' };
 });
 
-const canGoBack = computed(() => parentFid.value !== '0');
-
 onMounted(() => {
   loadAccount();
 });
@@ -142,6 +182,10 @@ onBeforeUnmount(() => {
 });
 
 async function loadAccount() {
+  if (!getToken()) {
+    adminQrVisible.value = true;
+    return false;
+  } 
   try {
     const res = await getQuarkTvAccount();
     if (res.code === 200 && res.data.bound) {
@@ -156,6 +200,10 @@ async function loadAccount() {
 }
 
 async function generateQrcode() {
+  if (!getToken()) {
+    adminQrVisible.value = true;
+    return false;
+  } 
   stopPolling();
   qrLoading.value = true;
   status.value = '';
@@ -232,12 +280,11 @@ async function unbindAccount() {
   }
 }
 
-async function loadFiles(fid) {
-  parentFid.value = fid || '0';
+async function loadFiles() {
   fileLoading.value = true;
   try {
     const res = await getQuarkTvFiles({
-      parentFid: fid,
+      parentFid: '0',
       pageIndex: 0,
       pageSize: 100,
     });
@@ -251,29 +298,6 @@ async function loadFiles(fid) {
   } finally {
     fileLoading.value = false;
   }
-}
-
-function onRowClick(row) {
-  if (row.isdir === 1) {
-    enterDir(row);
-  }
-}
-
-function enterDir(row) {
-  loadFiles(row.fid);
-}
-
-function goBack() {
-  loadFiles(parentFid.value === '0' ? '0' : parentFid.value);
-}
-
-async function playFile(row) {
-  row.playing = true;
-  // 302 直链：Infuse / VLC / 浏览器 video 标签都可直开
-  window.open(`/quark/tv/play/${row.fid}`, '_blank');
-  setTimeout(() => {
-    row.playing = false;
-  }, 3000);
 }
 
 function formatSize(size) {
@@ -290,8 +314,12 @@ function formatSize(size) {
 
 function formatTime(ts) {
   if (!ts) return '-';
-  return new Date(Number(ts) * 1000).toLocaleString();
+  const num = Number(ts);
+  // 夸克 updated_at 是毫秒；阈值 1e10 区分秒/毫秒（秒级时间戳都小于此值）
+  const ms = num < 10000000000 ? num * 1000 : num;
+  return new Date(ms).toLocaleString();
 }
+
 </script>
 
 <style scoped>
@@ -348,16 +376,55 @@ function formatTime(ts) {
   gap: 20px;
   margin-bottom: 16px;
 }
-.dav-url {
-  display: inline-block;
+.dav-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.dav-field {
   background: #f5f7fa;
-  padding: 6px 12px;
-  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+.dav-label {
+  display: block;
+  font-size: 12px;
+  color: #909399;
+  margin-bottom: 4px;
+}
+.dav-value {
+  display: block;
   font-size: 14px;
   color: #409eff;
-  margin: 4px 0;
+  cursor: pointer;
+  word-break: break-all;
+}
+.dav-value:hover {
+  text-decoration: underline;
 }
 .back-row {
   margin-top: 12px;
+}
+.qr-dialog {
+  --el-dialog-width: 400px;
+}
+@media (max-width: 767px) {
+  .qr-dialog {
+    --el-dialog-width: 90%;
+  }
+}
+.qr-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+}
+.qr-title {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: bold;
 }
 </style>

@@ -98,17 +98,23 @@
             <el-tag
               v-if="platformOf(item) === 'quark'"
               class="wp-card__badge"
-              type="danger"
               size="small"
-              >夸克网盘</el-tag
             >
+              <span class="wp-card__badge-inner">
+                <img class="wp-card__badge-icon" :src="quarkIcon" alt="" />
+                夸克网盘
+              </span>
+            </el-tag>
             <el-tag
               v-else-if="platformOf(item) === 'baidu'"
               class="wp-card__badge"
-              type="success"
               size="small"
-              >百度网盘</el-tag
             >
+              <span class="wp-card__badge-inner">
+                <img class="wp-card__badge-icon" :src="baiduIcon" alt="" />
+                百度网盘
+              </span>
+            </el-tag>
             <el-tag v-else class="wp-card__badge" type="info" size="small"
               >其他资源</el-tag
             >
@@ -331,6 +337,8 @@ import logo from '@/assets/img/deep.jpg';
 import userLogo from '@/assets/logo/img.png';
 // 首页挂的微信小程序码（和 quark/index 验证码弹窗用的 xiaochengxu.jpg 不是同一张，别混）
 import miniProgramQr from '@/assets/images/xiaochengxu-home.jpg';
+import quarkIcon from '@/assets/images/quark-netdisk.png';
+import baiduIcon from '@/assets/images/baidu-netdisk.png';
 import {
   formatterTime,
   getIconClass,
@@ -1765,6 +1773,19 @@ async function filterQuarkLinks(list) {
   &__badge {
     flex: none;
     margin-left: auto; /* 徽章靠右，头部形成「图标 —— 平台」两端对齐 */
+  }
+  /* 图标+文字同行对齐容器：img 与文字在同一 flex 里垂直居中 */
+  &__badge-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  /* 网盘平台图标：跟徽章文字同高，圆角裁切 */
+  &__badge-icon {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    flex: none;
   }
 
   &__title {
