@@ -870,9 +870,11 @@ async function confirm(item) {
         if (res.data.vip) {
           loadData.url = res.data.data.dlink;
           loadData.ua = res.data.data.ua;
+          loadData.thread = res.data.data.thread;
         } else {
           loadData.url = res.data.data.urls[0].url;
           loadData.ua = res.data.data.ua;
+          loadData.thread = res.data.data.thread;
         }
         loadData.isMobile ? sendToGopeed(item) : sendToMotrix(item);
       } else {
@@ -904,7 +906,7 @@ async function sendToMotrix(item) {
         [loadData.url],
         {
           'user-agent': loadData.ua,
-          'max-connection-per-server': '20'
+          'max-connection-per-server': loadData.thread + ''
         },
         // {
         //   'user-agent': loadData.ua,
@@ -949,7 +951,7 @@ async function sendToGopeed(item) {
         // HTTP协议专属配置
         http: {
           // 并发连接数，这就是你想要的"maxConnsPerHost"的API版本
-          connections: 20,
+          connections: loadData.thread,
           // chunkSize: 8388608,
           keepAlive: true,
           compression: true,
