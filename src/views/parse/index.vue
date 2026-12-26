@@ -739,7 +739,8 @@ function ext(path) {
 async function noLimit() {
   //直接下载文件
   isSending.value = true;
-  const result = loadData.isMobile ? await testGopeed() : await testMotrix();
+//  const result = loadData.isMobile ? await testGopeed() : await testMotrix();
+  const result = await testGopeed();
   if (!result) {
     loadData.dialogVisible = true;
     isSending.value = false;
@@ -759,9 +760,10 @@ const onSubmit = () => {
       //   version: '1.0.9',
       // };
       if (!downOrPlay.value) {
-        const result = loadData.isMobile
-          ? await testGopeed()
-          : await testMotrix();
+//        const result = loadData.isMobile
+//          ? await testGopeed()
+//          : await testMotrix();
+        const result = await testGopeed()
         if (!result) {
           loadData.dialogVisible = true;
           isSending.value = false;
@@ -876,7 +878,8 @@ async function confirm(item) {
           loadData.ua = res.data.data.ua;
           loadData.thread = res.data.data.thread;
         }
-        loadData.isMobile ? sendToGopeed(item) : sendToMotrix(item);
+        sendToGopeed(item)
+//        loadData.isMobile ? sendToGopeed(item) : sendToMotrix(item);
       } else {
         item.status = 0;
         item.disable = false;
@@ -947,7 +950,7 @@ async function sendToGopeed(item) {
           },
         },
       },
-      opt: {
+      opts: {
         // HTTP协议专属配置
         http: {
           // 并发连接数，这就是你想要的"maxConnsPerHost"的API版本
