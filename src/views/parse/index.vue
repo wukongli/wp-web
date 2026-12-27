@@ -954,10 +954,13 @@ async function sendToGopeed(item) {
         // HTTP协议专属配置
         http: {
           // 并发连接数，这就是你想要的"maxConnsPerHost"的API版本
-          connections: loadData.thread,
           // chunkSize: 8388608,
           keepAlive: true,
           compression: true,
+        },
+        extra: {
+          connections: loadData.thread,
+          adaptive: false,   // 显式关闭自适应，确保 connections 被当作固定值
         },
         // 如果需要设置超时时间
         timeout: 120,
