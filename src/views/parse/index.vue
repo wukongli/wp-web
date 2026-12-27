@@ -130,7 +130,7 @@
     </div>
     <!-- 提示安装下载器弹窗 -->
     <el-dialog title="提示" v-model="loadData.dialogVisible" width="40%">
-      <div class="down-title">下载器已更新，请安装下载器并配置好端口！！</div>
+      <div class="down-title">请安装gopeed下载器并配置好端口！！</div>
       <div class="down-address">
         <span>配置说明：</span>
         <a
@@ -741,11 +741,15 @@ async function noLimit() {
   isSending.value = true;
 //  const result = loadData.isMobile ? await testGopeed() : await testMotrix();
   const result = await testGopeed();
-  if (!result) {
+  if (result === false) {
     loadData.dialogVisible = true;
     isSending.value = false;
     return;
   }
+  if (result === 'active') {
+    isSending.value = false;
+    return;
+  } // 已有任务进行中，已提示
   confirm(loadData.item);
 }
 
@@ -764,10 +768,14 @@ const onSubmit = () => {
 //          ? await testGopeed()
 //          : await testMotrix();
         const result = await testGopeed()
-        if (!result) {
+        if (result === false) {
           loadData.dialogVisible = true;
           isSending.value = false;
           return;
+        }
+        if (result === 'active'){
+          isSending.value = false;
+          return; // 已有任务进行中，已提示
         }
       }
       // if (downOrPlay.value) {
@@ -1046,19 +1054,24 @@ async function testMotrix() {
     });
 }
 async function testGopeed() {
-  return fetch('http://127.0.0.1:16800/api/v1/tasks', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  })
-    .then((resp) => resp.json())
-    .then((res) => {
-      return true;
-    })
-    .catch((e) => {
-      return false;
-    });
+  // 返回三态：true=可下载；'active'=已有任务进行中（已提示，不放行）；
+  // false=下载器不可用（需弹安装提示）
+  try {
+    const resp = await fetch('http://127.0.0.1:16800/api/v1/tasks');
+    const res = await resp.json();
+    const tasks = res?.data || [];
+    // gopeed 实测：running / pause / waiting 为活动态；finished / error 为终态
+    const ACTIVE = ['running', 'pause', 'waiting'];
+    const hasActive = tasks.some((t) => ACTIVE.includes(t.status));
+    if (hasActive) {
+      ElMessage.error('已有下载任务进行中，请等待下载完成后再下载新文件！');
+      return 'active';
+    }
+  } catch (e) {
+    // API 不可用视为下载器未安装
+    return false;
+  }
+  return true;
 }
 
 function vipDownLoad(item) {
@@ -1095,10 +1108,11 @@ async function handleParse() {
     return false;
   }
   const result = loadData.isMobile ? await testGopeed() : await testMotrix();
-  if (!result) {
+  if (result === false) {
     loadData.dialogVisible = true;
     return;
   }
+  if (result === 'active') return; // 已有任务进行中，已提示
   if (fsIds.value.length > 10) {
     ElMessage.error('因网络原因，批量下载最大支持同时下载10个文件！');
     return false;

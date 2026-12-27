@@ -121,7 +121,7 @@
     </el-table>
     <!-- 提示安装下载器弹窗 -->
     <el-dialog title="提示" v-model="loadData.dialogVisible" width="40%">
-      <div class="down-title">下载器已更新，请安装下载器并配置好端口！！</div>
+      <div class="down-title">请安装gopeed下载器并配置好端口！！</div>
       <div class="down-address">
         <span>配置说明：</span>
         <a
@@ -585,7 +585,7 @@ async function downLoad(item) {
 async function noLimit() {
   //直接下载文件
   isSending.value = true;
-  const result = loadData.isMobile ? await testGopeed() : await testMotrix();
+  const result = loadData.isMobile ? await testGopeed() : await testGopeed();
   if (!result) {
     loadData.dialogVisible = true;
     isSending.value = false;
@@ -607,7 +607,7 @@ const onSubmit = () => {
       if (!downOrPlay.value) {
         const result = loadData.isMobile
           ? await testGopeed()
-          : await testMotrix();
+          : await testGopeed();
         if (!result) {
           loadData.dialogVisible = true;
           isSending.value = false;
@@ -700,7 +700,7 @@ async function confirm(item) {
         res.data.data.data.forEach((data) => {
           loadData.isMobile
             ? sendToGopeed(data, res.data.id)
-            : sendToMotrix(data, res.data.id);
+            : sendToGopeed(data, res.data.id);
           item.status = 2;
         });
       } else {
