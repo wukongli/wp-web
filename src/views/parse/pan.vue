@@ -98,6 +98,7 @@
             <el-tag
               v-if="platformOf(item) === 'quark'"
               class="wp-card__badge"
+              type="success"
               size="small"
             >
               <span class="wp-card__badge-inner">
@@ -108,6 +109,7 @@
             <el-tag
               v-else-if="platformOf(item) === 'baidu'"
               class="wp-card__badge"
+              type="danger"
               size="small"
             >
               <span class="wp-card__badge-inner">
@@ -155,14 +157,12 @@
       <!-- 列表底部：滚到这里点一下加载下一页，替代原来的分页条 -->
       <div v-if="tableShow && tableData && tableData.length" class="load-more">
         <el-button
-          v-if="!noMore"
           class="load-more__btn"
           :loading="loadingMore"
           @click="loadMore"
         >
           {{ loadingMore ? '加载中…' : '加载更多' }}
         </el-button>
-        <span v-else class="load-more__end">已经到底啦</span>
       </div>
       <div v-if="tagShow" class="tag">
         <div class="tag-cats">
@@ -669,7 +669,7 @@ function reportLoadError(err) {
 /* 加载下一页并追加到列表尾部（替代原来的分页跳转） */
 function loadMore() {
   // 双保险：el-button 的 loading 已经禁掉了点击，这里再挡一次防并发
-  if (loadingMore.value || noMore.value) return;
+//  if (loadingMore.value || noMore.value) return;
   if (!searchValue.value) {
     ElMessage.error('请输入关键词搜索！');
     return;
