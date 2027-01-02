@@ -1,23 +1,48 @@
 <template>
   <div class="app-container quarktv">
+    <!-- 挂载效果展示（登录与否均显示） -->
+    <div class="webdav-guide">
+      <h4 class="guide-title">挂载效果展示</h4>
+      <div class="guide-images">
+        <div v-for="item in guideImages" :key="item.src" class="guide-item">
+          <el-image
+            :src="item.src"
+            :preview-src-list="guidePreviewList"
+            :initial-index="guidePreviewList.indexOf(item.src)"
+            fit="contain"
+            class="guide-img"
+            preview-teleported
+          />
+          <p class="guide-caption">{{ item.caption }}</p>
+        </div>
+      </div>
+    </div>
+
     <!-- 未绑定：扫码登录 -->
     <div v-if="!account.bound" class="qr-section">
-      <h3 class="title">夸克 APP 扫码登录</h3>
-      <p class="hint">
+      <h3 class="title">请使用夸克 APP 扫码登录即可显示你的webdav地址</h3>
+      <!-- <p class="hint">
         用<b>夸克App</b>扫描下方二维码并确认登录，登录后即可通过
         WebDAV / 直链播放你的夸克网盘视频。
-      </p>
+      </p> -->
 
       <div class="qr-box">
         <img v-if="qrData" :src="qrData" alt="登录二维码" class="qr-img" />
-        <div v-else class="qr-placeholder">点击加载二维码...</div>
+        <div v-else class="qr-placeholder">{{ isLoggedIn ? '点击加载二维码...' : '开通权限登录后获取二维码' }}</div>
       </div>
 
       <el-button
         type="primary"
         :loading="qrLoading"
+        :disabled="!isLoggedIn"
+        :title="isLoggedIn ? '' : '请先登录后再获取二维码'"
         @click="generateQrcode"
       >{{ qrData ? '重新生成二维码' : '获取二维码' }}</el-button>
+      <el-button
+        type="primary"
+        plain
+        @click="adminQrVisible = true"
+      >开通权限</el-button>
 
       <div v-if="qrData" class="qr-tip">
         <el-tag :type="statusTag.type" effect="dark">{{ statusTag.text }}</el-tag>
@@ -62,6 +87,15 @@
         </div>
       </div>
 
+      <el-alert
+        v-if="deviceLimit"
+        class="device-limit-alert"
+        type="error"
+        title="设备数超限"
+        description="登录设备数已达上限，请先在夸克App设置-账号与安全-登录设备解绑一个夸克TV，再重新扫码绑定。"
+        :closable="false"
+        show-icon
+      />
       <el-table
         v-loading="fileLoading"
         :data="files"
@@ -90,15 +124,26 @@
   </div>
   <!-- 未登录点 tab：扫码联系管理员开通权限 -->
   <el-dialog
-    title="提示"
+    title="开通权限"
     class="qr-dialog"
     v-model="adminQrVisible"
     :append-to-body="true"
-    >
-    <div  class="qr-container">
-      <img style="width: 300px; height: 300px; margin: auto; display: block" :src="yao" alt="" />
+  >
+    <div class="access-content">
+      <div class="qr-container">
+        <img class="qr-image" :src="yao" alt="开通权限二维码" />
+      </div>
+      <div class="access-info">
+        <!-- <span class="access-badge">扫码开通</span> -->
+        <p class="access-desc">由于服务器涨价维护成本提高，请赞助一下自助开通权限！</p>
+        <p class="access-hint">开通权限后，管理员拉你进交流群，享受<span class="vip-text">vip</span>高质量服务!</p>
+      </div>
     </div>
-    <div class="qr-title">扫码联系管理员开通权限</div>
+    <template #footer>
+      <div class="dialog-footer">
+        <el-button type="primary" class="access-btn" @click="openVip">点击开通权限</el-button>
+      </div>
+    </template>
   </el-dialog>
 </template>
 
@@ -106,7 +151,11 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { getToken } from '@/utils/auth';
-import yao from '@/assets/images/前端.png';
+//import yao from '@/assets/images/前端.png';
+import yao from '@/assets/images/独立2.png';
+import webdavConfigImg from '@/assets/images/webdav-config.jpg';
+import webdavLibraryImg from '@/assets/images/webdav-library.jpg';
+import webdavPlayImg from '@/assets/images/webdav-play.jpg';
 import {
   getQuarkTvQrcode,
   checkQuarkTvQrcode,
@@ -116,6 +165,7 @@ import {
 } from '@/api/login';
 
 const account = reactive({ bound: false, name: '', deviceId: '' });
+const isLoggedIn = ref(!!getToken());
 const qrData = ref('');
 const qrLoading = ref(false);
 const status = ref('');
@@ -123,7 +173,22 @@ const currentQueryToken = ref('');
 let pollTimer = null;
 const adminQrVisible = ref(false);
 const files = ref([]);
+/* 夸克设备数超限：页面常驻提醒，需解绑后重新扫码 */
+const deviceLimit = ref(false);
 const fileLoading = ref(false);
+
+/** WebDAV 挂载效果截图（点击可放大预览） */
+const guideImages = [
+  { src: webdavConfigImg, caption: '1. 客户端配置 WebDAV 地址' },
+  { src: webdavLibraryImg, caption: '2. 播放器自动刮削生成精美海报墙' },
+  { src: webdavPlayImg, caption: '3. 播放网盘4K臻彩视频' },
+];
+const guidePreviewList = guideImages.map((item) => item.src);
+
+/** 开通权限：跳转到 VIP 商品页 */
+function openVip() {
+  window.open('https://vip.ainsource.com/item/8', '_blank', 'noopener,noreferrer');
+}
 
 // WebDAV 挂载信息拆分字段（生产与站点可能不同域，须指向后端 API 域名）
 const davIp = computed(() => {
@@ -174,6 +239,7 @@ const statusTag = computed(() => {
 });
 
 onMounted(() => {
+  isLoggedIn.value = !!getToken();
   loadAccount();
 });
 
@@ -182,10 +248,11 @@ onBeforeUnmount(() => {
 });
 
 async function loadAccount() {
-  if (!getToken()) {
-    adminQrVisible.value = true;
+  isLoggedIn.value = !!getToken();
+  if (!isLoggedIn.value) {
+//    adminQrVisible.value = true;
     return false;
-  } 
+  }
   try {
     const res = await getQuarkTvAccount();
     if (res.code === 200 && res.data.bound) {
@@ -290,11 +357,22 @@ async function loadFiles() {
     });
     if (res.code === 200) {
       files.value = res.data?.data?.files || [];
+      deviceLimit.value = false;
     } else {
-      ElMessage.error(res.msg || '加载文件列表失败');
+      // 设备数超限：常驻提醒，需解绑后重新扫码（区别于普通错误的一闪而过）
+      deviceLimit.value = res.msg && res.msg.includes('设备数超限');
+      if (!deviceLimit.value) {
+        ElMessage.error(res.msg || '加载文件列表失败');
+      }
     }
   } catch (e) {
-    ElMessage.error('加载文件列表失败：' + (e.message || e));
+    // 500 错误被 request.js 拦截器 reject 进这里，e.message 含后端 msg
+    const msg = e?.message || String(e);
+    if (msg.includes('设备数超限')) {
+      deviceLimit.value = true;
+    } else {
+      ElMessage.error('加载文件列表失败：' + msg);
+    }
   } finally {
     fileLoading.value = false;
   }
@@ -404,27 +482,226 @@ function formatTime(ts) {
 .dav-value:hover {
   text-decoration: underline;
 }
+.webdav-guide {
+  margin: 0 0 24px;
+}
+.guide-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+.guide-images {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+.guide-item {
+  width: auto;
+  text-align: center;
+}
+.guide-img {
+  display: block;
+  width: 200px;
+  height: 420px;
+  margin: 0 auto;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  background: #f5f7fa;
+  cursor: zoom-in;
+}
+.guide-caption {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  color: #409eff;
+  background: linear-gradient(90deg, #409eff 0%, #6366f1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
 .back-row {
   margin-top: 12px;
 }
-.qr-dialog {
-  --el-dialog-width: 400px;
+/* 弹窗通过 append-to-body 挂到 body 下，scoped 选择器匹配不到，需用 :global */
+:global(.el-dialog.qr-dialog) {
+  --el-dialog-width: min(660px, 92vw);
+  border-radius: 16px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #eef6ff 0%, #ffffff 46%);
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18);
 }
 @media (max-width: 767px) {
-  .qr-dialog {
+  :global(.el-dialog.qr-dialog) {
     --el-dialog-width: 90%;
   }
+}
+:global(.el-dialog.qr-dialog .el-dialog__header) {
+  padding: 18px 28px 0;
+  margin-right: 0;
+  text-align: center;
+}
+:global(.el-dialog.qr-dialog .el-dialog__title) {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #1f2937;
+}
+:global(.el-dialog.qr-dialog .el-dialog__headerbtn) {
+  top: 12px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  transition: background-color 0.2s;
+}
+:global(.el-dialog.qr-dialog .el-dialog__headerbtn:hover) {
+  background-color: rgba(64, 158, 255, 0.12);
+}
+:global(.el-dialog.qr-dialog .el-dialog__body) {
+  padding: 14px 28px 2px;
+}
+:global(.el-dialog.qr-dialog .el-dialog__footer) {
+  padding: 10px 28px 18px;
+}
+.access-content {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.access-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.access-badge {
+  display: inline-block;
+  padding: 5px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: #2563eb;
+  background: rgba(64, 158, 255, 0.12);
+  border: 1px solid rgba(64, 158, 255, 0.25);
 }
 .qr-container {
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 100%;
+  flex-shrink: 0;
+  padding: 10px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #e4eefc;
+  box-shadow: 0 8px 22px rgba(64, 158, 255, 0.18);
 }
-.qr-title {
-  margin-top: 20px;
-  text-align: center;
-  font-size: 20px;
-  font-weight: bold;
+.qr-image {
+  display: block;
+  width: 210px;
+  height: 210px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.access-desc {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: #2563eb;
+  background: linear-gradient(90deg, #2563eb 0%, #7c3aed 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.access-hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: #909399;
+}
+.vip-text {
+  font-weight: 700;
+  color: #f59e0b;
+  background: linear-gradient(90deg, #f59e0b 0%, #ef4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.dialog-footer {
+  display: flex;
+  justify-content: center;
+}
+.access-btn {
+  width: 280px;
+  max-width: 100%;
+  height: 44px;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  background: linear-gradient(135deg, #409eff 0%, #6366f1 100%);
+  box-shadow: 0 8px 20px rgba(64, 158, 255, 0.35);
+  transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+}
+.access-btn:hover,
+.access-btn:focus {
+  background: linear-gradient(135deg, #409eff 0%, #6366f1 100%);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 24px rgba(64, 158, 255, 0.45);
+  transform: translateY(-1px);
+}
+.access-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
+}
+/* 小屏保持左右布局并整体缩小，避免弹窗被拉高 */
+@media (max-width: 767px) {
+  :global(.el-dialog.qr-dialog .el-dialog__header) {
+    padding: 12px 16px 0;
+  }
+  :global(.el-dialog.qr-dialog .el-dialog__headerbtn) {
+    top: 6px;
+    right: 6px;
+  }
+  :global(.el-dialog.qr-dialog .el-dialog__body) {
+    padding: 8px 16px 2px;
+  }
+  :global(.el-dialog.qr-dialog .el-dialog__footer) {
+    padding: 8px 16px 14px;
+  }
+  .access-content {
+    gap: 12px;
+  }
+  .qr-container {
+    padding: 6px;
+    border-radius: 12px;
+  }
+  .qr-image {
+    width: 132px;
+    height: 132px;
+  }
+  .access-desc {
+    margin-top: 0;
+    font-size: 14px;
+    white-space: normal;
+  }
+  .access-hint {
+    margin-top: 4px;
+    font-size: 12px;
+    white-space: normal;
+  }
+  .access-btn {
+    height: 38px;
+    font-size: 14px;
+  }
 }
 </style>

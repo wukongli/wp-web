@@ -68,7 +68,7 @@
               <!-- <el-tab-pane label="夸克网盘webDav" name="openDav">
                 <openDav />
               </el-tab-pane> -->
-              <el-tab-pane label="夸克APP官方直连" name="quarkTvDav">
+              <el-tab-pane label="夸克APP直连" name="quarkTvDav">
                 <quarkTvDav />
               </el-tab-pane>
             </el-tabs>
